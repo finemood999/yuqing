@@ -1,0 +1,282 @@
+{% extends 'base.html' %}
+
+{% block title %}舆情控制系统 - 采集规则管理{% endblock %}
+
+{% block page_title %}采集规则管理{% endblock %}
+
+{% block content %}
+    <!-- 工具栏 -->
+    <div class="layui-card">
+        <div class="layui-card-body">
+            <div class="layui-btn-group">
+                <button class="layui-btn layui-btn-primary" id="add-rule-btn">
+                    <i class="layui-icon layui-icon-add-circle"></i> 新增采集规则
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 表格区域 -->
+    <div class="layui-card" style="margin-top: 20px;">
+        <div class="layui-card-body">
+            <table class="layui-hide" id="rules-table" lay-filter="rules-table"></table>
+
+            <!-- 表格工具栏 -->
+            <script type="text/html" id="toolbar-rules">
+                <div class="layui-btn-container">
+                    <button class="layui-btn layui-btn-sm layui-btn-danger" id="batch-delete-btn">
+                        <i class="layui-icon layui-icon-delete"></i> 批量删除
+                    </button>
+                </div>
+            </script>
+
+            <!-- 操作列模板 -->
+            <script type="text/html" id="bar-rule">
+                <a class="layui-btn layui-btn-xs layui-btn-primary" lay-event="edit">编辑</a>
+                <a class="layui-btn layui-btn-xs layui-btn-danger" lay-event="delete">删除</a>
+            </script>
+
+            <!-- 状态列模板 -->
+            <script type="text/html" id="status-render">
+                {% raw %}{{d.status ? '启用' : '禁用'}}{% endraw %}
+            </script>
+        </div>
+    </div>
+
+    <!-- 新增/编辑规则模态框 -->
+    <div class="layui-modal layui-hide" id="rule-modal" style="width: 600px;">
+        <div class="layui-modal-title">采集规则</div>
+        <div class="layui-modal-content">
+            <form class="layui-form" lay-filter="rule-form">
+                <input type="hidden" name="rule_id">
+                
+                <div class="layui-form-item">
+                    <label class="layui-form-label">站点名称</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="site_name" lay-verify="required" placeholder="请输入站点名称" autocomplete="off" class="layui-input">
+                    </div>
+                </div>
+
+                <div class="layui-form-item">
+                    <label class="layui-form-label">站点URL</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="site_url" lay-verify="required|url" placeholder="请输入站点URL" autocomplete="off" class="layui-input">
+                    </div>
+                </div>
+
+                <div class="layui-form-item">
+                    <label class="layui-form-label">标题XPath</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="title_xpath" lay-verify="required" placeholder="请输入标题XPath" autocomplete="off" class="layui-input">
+                    </div>
+                </div>
+
+                <div class="layui-form-item">
+                    <label class="layui-form-label">内容XPath</label>
+                    <div class="layui-input-block">
+                        <input type="text" name="content_xpath" lay-verify="required" placeholder="请输入内容XPath" autocomplete="off" class="layui-input">
+                    </div>
+                </div>
+
+                <div class="layui-form-item">
+                    <label class="layui-form-label">Request Headers</label>
+                    <div class="layui-input-block">
+                        <textarea name="request_headers" placeholder="请输入Request Headers（JSON格式）" class="layui-textarea"></textarea>
+                    </div>
+                </div>
+
+                <div class="layui-form-item">
+                    <label class="layui-form-label">描述</label>
+                    <div class="layui-input-block">
+                        <textarea name="description" placeholder="请输入规则描述" class="layui-textarea"></textarea>
+                    </div>
+                </div>
+
+                <div class="layui-form-item">
+                    <label class="layui-form-label">状态</label>
+                    <div class="layui-input-block">
+                        <input type="checkbox" name="status" lay-skin="switch" lay-text="启用|禁用">
+                    </div>
+                </div>
+            </form>
+        </div>
+        <div class="layui-modal-footer">
+            <button type="button" class="layui-btn layui-btn-primary" id="close-modal-btn">关闭</button>
+            <button type="button" class="layui-btn" lay-submit lay-filter="rule-submit">保存</button>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script>
+        layui.use(['table', 'form', 'layer', 'jquery'], function() {
+            var table = layui.table;
+            var form = layui.form;
+            var layer = layui.layer;
+            var $ = layui.jquery;
+
+            // 渲染表格
+            var tableIns = table.render({
+                elem: '#rules-table',
+                toolbar: '#toolbar-rules',
+                data: {{ rules | tojson | safe }},
+                page: true,
+                limit: 10,
+                limits: [10, 20, 50, 100],
+                cols: [[
+                    {type: 'checkbox', fixed: 'left'},
+                    {field: 'id', title: 'ID', width: 80, sort: true},
+                    {field: 'site_name', title: '站点名称', width: 150},
+                    {field: 'site_url', title: '站点URL', minWidth: 200},
+                    {field: 'title_xpath', title: '标题XPath', minWidth: 200},
+                    {field: 'content_xpath', title: '内容XPath', minWidth: 200},
+                    {field: 'status', title: '状态', width: 100, templet: '#status-render'},
+                    {field: 'created_at', title: '创建时间', width: 180},
+                    {field: 'updated_at', title: '更新时间', width: 180},
+                    {fixed: 'right', title: '操作', toolbar: '#bar-rule', width: 150}
+                ]],
+                done: function() {
+                    // 表格渲染完成后的回调
+                }
+            });
+
+            // 监听新增按钮点击
+            $('#add-rule-btn').on('click', function() {
+                // 重置表单
+                form.val('rule-form', {
+                    'rule_id': '',
+                    'site_name': '',
+                    'site_url': '',
+                    'title_xpath': '',
+                    'content_xpath': '',
+                    'request_headers': '',
+                    'description': '',
+                    'status': true
+                });
+
+                // 打开模态框
+                $('#rule-modal').removeClass('layui-hide');
+            });
+
+            // 监听关闭按钮点击
+            $('#close-modal-btn').on('click', function() {
+                $('#rule-modal').addClass('layui-hide');
+            });
+
+            // 监听表单提交
+            form.on('submit(rule-submit)', function(data) {
+                var rule_id = data.field.rule_id;
+                var url = rule_id ? '/admin/update_scraping_rule/' + rule_id : '/admin/add_scraping_rule';
+
+                $.ajax({
+                    url: url,
+                    type: 'POST',
+                    data: data.field,
+                    success: function(res) {
+                        if (res.success) {
+                            layer.msg(res.message, {icon: 1});
+                            $('#rule-modal').addClass('layui-hide');
+                            tableIns.reload(); // 重新加载表格
+                        } else {
+                            layer.msg(res.message, {icon: 2});
+                        }
+                    },
+                    error: function() {
+                        layer.msg('操作失败', {icon: 2});
+                    }
+                });
+
+                return false; // 阻止默认提交
+            });
+
+            // 监听表格工具条点击
+            table.on('tool(rules-table)', function(obj) {
+                var data = obj.data;
+
+                if (obj.event === 'edit') {
+                    // 编辑规则
+                    form.val('rule-form', {
+                        'rule_id': data.id,
+                        'site_name': data.site_name,
+                        'site_url': data.site_url,
+                        'title_xpath': data.title_xpath,
+                        'content_xpath': data.content_xpath,
+                        'request_headers': data.request_headers || '',
+                        'description': data.description || '',
+                        'status': data.status
+                    });
+
+                    // 打开模态框
+                    $('#rule-modal').removeClass('layui-hide');
+                } else if (obj.event === 'delete') {
+                    // 删除规则
+                    layer.confirm('确定要删除该采集规则吗？', {
+                        btn: ['确定', '取消']
+                    }, function(index) {
+                        $.ajax({
+                            url: '/admin/delete_scraping_rule/' + data.id,
+                            type: 'POST',
+                            success: function(res) {
+                                if (res.success) {
+                                    layer.msg(res.message, {icon: 1});
+                                    obj.del(); // 删除表格行
+                                } else {
+                                    layer.msg(res.message, {icon: 2});
+                                }
+                            },
+                            error: function() {
+                                layer.msg('删除失败', {icon: 2});
+                            }
+                        });
+
+                        layer.close(index);
+                    });
+                }
+            });
+
+            // 监听批量删除按钮点击
+            $('#batch-delete-btn').on('click', function() {
+                var checkStatus = table.checkStatus('rules-table');
+                var data = checkStatus.data;
+
+                if (data.length === 0) {
+                    layer.msg('请选择要删除的规则', {icon: 2});
+                    return;
+                }
+
+                var ids = data.map(function(item) {
+                    return item.id;
+                });
+
+                layer.confirm('确定要删除选中的' + data.length + '条规则吗？', {
+                    btn: ['确定', '取消']
+                }, function(index) {
+                    // 批量删除实现
+                    // 由于当前后端没有提供批量删除接口，这里使用循环删除
+                    var count = 0;
+                    ids.forEach(function(id) {
+                        $.ajax({
+                            url: '/admin/delete_scraping_rule/' + id,
+                            type: 'POST',
+                            async: false, // 同步删除
+                            success: function(res) {
+                                if (res.success) {
+                                    count++;
+                                }
+                            }
+                        });
+                    });
+
+                    if (count > 0) {
+                        layer.msg('成功删除' + count + '条规则', {icon: 1});
+                        tableIns.reload(); // 重新加载表格
+                    } else {
+                        layer.msg('删除失败', {icon: 2});
+                    }
+
+                    layer.close(index);
+                });
+            });
+        });
+    </script>
+{% endblock %}

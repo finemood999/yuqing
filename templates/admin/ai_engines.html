@@ -1,0 +1,332 @@
+{% extends 'base.html' %}
+
+{% block title %}AI引擎管理 - {{ app_name }}{% endblock %}
+
+{% block page_title %}AI引擎管理{% endblock %}
+
+{% block content %}
+<div class="layui-container">
+    <div class="layui-row">
+        <div class="layui-col-lg12">
+            <h2 class="layui-mt-4 layui-text-center">AI引擎管理</h2>
+            
+            <!-- 添加按钮 -->
+            <div class="layui-card layui-mt-4">
+                <div class="layui-card-body">
+                    <div class="layui-form-item">
+                        <div class="layui-inline">
+                            <button class="layui-btn layui-btn-normal layui-btn-lg" id="add-engine-btn">
+                                <i class="layui-icon layui-icon-add-circle"></i> 添加AI引擎
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- AI引擎橱窗列表 -->
+            <div class="layui-row layui-col-space20 layui-mt-4">
+                {% for engine in engines %}
+                <div class="layui-col-md4">
+                    <div class="layui-card engine-card">
+                        <div class="layui-card-header">
+                            <div class="engine-header">
+                                <h3 class="engine-name">{{ engine.name }}</h3>
+                                {% if engine.status %}
+                                <span class="layui-badge layui-bg-green layui-badge-rim">启用</span>
+                                {% else %}
+                                <span class="layui-badge layui-bg-red layui-badge-rim">禁用</span>
+                                {% endif %}
+                            </div>
+                        </div>
+                        <div class="layui-card-body">
+                            <div class="engine-info">
+                                <p><strong>模型名称:</strong> {{ engine.model_name }}</p>
+                                <p><strong>API地址:</strong> <code>{{ engine.api_url }}</code></p>
+                                <p><strong>API密钥:</strong> <span class="api-key-masked">********</span></p>
+                                {% if engine.description %}
+                                <p><strong>描述:</strong> {{ engine.description }}</p>
+                                {% endif %}
+                                <p><strong>创建时间:</strong> {{ engine.created_at.strftime('%Y-%m-%d %H:%M:%S') }}</p>
+                            </div>
+                            <div class="engine-actions layui-mt-3">
+                                <button class="layui-btn layui-btn-sm layui-btn-normal edit-engine-btn" data-id="{{ engine.id }}">
+                                    <i class="layui-icon layui-icon-edit"></i> 编辑
+                                </button>
+                                <button class="layui-btn layui-btn-sm layui-btn-danger delete-engine-btn" data-id="{{ engine.id }}">
+                                    <i class="layui-icon layui-icon-delete"></i> 删除
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+                
+                <!-- 空状态提示 -->
+                {% if not engines %}
+                <div class="layui-col-md12">
+                    <div class="empty-state layui-text-center">
+                        <i class="layui-icon layui-icon-engine" style="font-size: 64px; color: #ccc;"></i>
+                        <p class="layui-mt-2">暂无AI引擎配置</p>
+                        <p>点击上方按钮添加第一个AI引擎</p>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 添加AI引擎弹窗 -->
+<div id="add-engine-modal" style="display: none;">
+    <form class="layui-form" lay-filter="add-engine-form">
+        <div class="layui-form-item">
+            <label class="layui-form-label">服务商名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="name" required lay-verify="required" placeholder="请输入服务商名称" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">API地址</label>
+            <div class="layui-input-block">
+                <input type="text" name="api_url" required lay-verify="required" placeholder="请输入API地址" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">API密钥</label>
+            <div class="layui-input-block">
+                <input type="password" name="api_key" required lay-verify="required" placeholder="请输入API密钥" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">模型名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="model_name" required lay-verify="required" placeholder="请输入模型名称" autocomplete="off" class="layui-input">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">描述</label>
+            <div class="layui-input-block">
+                <textarea name="description" placeholder="请输入描述信息" class="layui-textarea"></textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">状态</label>
+            <div class="layui-input-block">
+                <input type="checkbox" name="status" lay-skin="switch" lay-text="启用|禁用" checked>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- 编辑AI引擎弹窗 -->
+<div id="edit-engine-modal" style="display: none;">
+    <form class="layui-form" lay-filter="edit-engine-form">
+        <input type="hidden" name="engine_id" id="edit-engine-id">
+        <div class="layui-form-item">
+            <label class="layui-form-label">服务商名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="name" required lay-verify="required" placeholder="请输入服务商名称" autocomplete="off" class="layui-input" id="edit-engine-name">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">API地址</label>
+            <div class="layui-input-block">
+                <input type="text" name="api_url" required lay-verify="required" placeholder="请输入API地址" autocomplete="off" class="layui-input" id="edit-engine-api-url">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">API密钥</label>
+            <div class="layui-input-block">
+                <input type="password" name="api_key" required lay-verify="required" placeholder="请输入API密钥" autocomplete="off" class="layui-input" id="edit-engine-api-key">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">模型名称</label>
+            <div class="layui-input-block">
+                <input type="text" name="model_name" required lay-verify="required" placeholder="请输入模型名称" autocomplete="off" class="layui-input" id="edit-engine-model-name">
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">描述</label>
+            <div class="layui-input-block">
+                <textarea name="description" placeholder="请输入描述信息" class="layui-textarea" id="edit-engine-description"></textarea>
+            </div>
+        </div>
+        <div class="layui-form-item">
+            <label class="layui-form-label">状态</label>
+            <div class="layui-input-block">
+                <input type="checkbox" name="status" lay-skin="switch" lay-text="启用|禁用" id="edit-engine-status">
+            </div>
+        </div>
+    </form>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<style>
+    .engine-card {
+        transition: all 0.3s ease;
+        border-radius: 8px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    }
+    
+    .engine-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.15);
+    }
+    
+    .engine-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    
+    .engine-name {
+        margin: 0;
+        font-size: 18px;
+        font-weight: bold;
+    }
+    
+    .engine-info {
+        margin-bottom: 15px;
+    }
+    
+    .engine-info p {
+        margin: 8px 0;
+        font-size: 14px;
+    }
+    
+    .engine-actions {
+        display: flex;
+        justify-content: space-between;
+    }
+    
+    .api-key-masked {
+        font-family: monospace;
+        background-color: #f5f5f5;
+        padding: 2px 5px;
+        border-radius: 3px;
+    }
+    
+    .empty-state {
+        padding: 50px 0;
+        color: #999;
+    }
+    
+    .empty-state i {
+        display: block;
+        margin-bottom: 20px;
+    }
+</style>
+
+<script>
+    layui.use(['form', 'layer'], function() {
+        var form = layui.form;
+        var layer = layui.layer;
+        
+        // 添加AI引擎按钮点击事件
+        document.getElementById('add-engine-btn').onclick = function() {
+            layer.open({
+                type: 1,
+                title: '添加AI引擎',
+                content: $('#add-engine-modal').html(),
+                area: ['600px', '500px'],
+                btn: ['保存', '取消'],
+                success: function(layero, index) {
+                    // 重置表单
+                    form.val('add-engine-form', {});
+                    form.render();
+                },
+                yes: function(index, layero) {
+                    // 获取表单数据
+                    var formData = form.val('add-engine-form');
+                    
+                    // 发送添加请求
+                    $.post('/admin/ai-engine/add', formData, function(res) {
+                        if (res.code === 0) {
+                            layer.msg(res.msg, {icon: 1});
+                            layer.close(index);
+                            // 重新加载页面
+                            window.location.reload();
+                        } else {
+                            layer.msg(res.msg, {icon: 2});
+                        }
+                    });
+                }
+            });
+        };
+        
+        // 编辑AI引擎按钮点击事件
+        var editButtons = document.querySelectorAll('.edit-engine-btn');
+        editButtons.forEach(function(btn) {
+            btn.onclick = function() {
+                var engineId = this.getAttribute('data-id');
+                
+                // 获取引擎数据
+                $.get('/api/v1/ai-engines/' + engineId, function(engine) {
+                    if (engine) {
+                        // 填充表单
+                        document.getElementById('edit-engine-id').value = engine.id;
+                        document.getElementById('edit-engine-name').value = engine.name;
+                        document.getElementById('edit-engine-api-url').value = engine.api_url;
+                        document.getElementById('edit-engine-api-key').value = engine.api_key;
+                        document.getElementById('edit-engine-model-name').value = engine.model_name;
+                        document.getElementById('edit-engine-description').value = engine.description;
+                        document.getElementById('edit-engine-status').checked = engine.status;
+                        
+                        layer.open({
+                            type: 1,
+                            title: '编辑AI引擎',
+                            content: $('#edit-engine-modal').html(),
+                            area: ['600px', '500px'],
+                            btn: ['保存', '取消'],
+                            success: function(layero, index) {
+                                form.render();
+                            },
+                            yes: function(index, layero) {
+                                // 获取表单数据
+                                var formData = form.val('edit-engine-form');
+                                
+                                // 发送编辑请求
+                                $.post('/admin/ai-engine/edit/' + engineId, formData, function(res) {
+                                    if (res.code === 0) {
+                                        layer.msg(res.msg, {icon: 1});
+                                        layer.close(index);
+                                        // 重新加载页面
+                                        window.location.reload();
+                                    } else {
+                                        layer.msg(res.msg, {icon: 2});
+                                    }
+                                });
+                            }
+                        });
+                    }
+                });
+            };
+        });
+        
+        // 删除AI引擎按钮点击事件
+        var deleteButtons = document.querySelectorAll('.delete-engine-btn');
+        deleteButtons.forEach(function(btn) {
+            btn.onclick = function() {
+                var engineId = this.getAttribute('data-id');
+                
+                layer.confirm('确定要删除这个AI引擎吗？', function(index) {
+                    // 发送删除请求
+                    $.post('/admin/ai-engine/delete/' + engineId, function(res) {
+                        if (res.code === 0) {
+                            layer.msg(res.msg, {icon: 1});
+                            // 重新加载页面
+                            window.location.reload();
+                        } else {
+                            layer.msg(res.msg, {icon: 2});
+                        }
+                    });
+                    layer.close(index);
+                });
+            };
+        });
+    });
+</script>
+{% endblock %}
